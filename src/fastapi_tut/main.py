@@ -7,12 +7,30 @@ from fastapi.middleware.cors import CORSMiddleware
 import json,os
 from openai import OpenAI
 from dotenv import load_dotenv
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 load_dotenv()
 api_key = os.getenv("OPENAI_API_KEY")
+base_url = os.getenv("BASE_URL")
+
+print(api_key, base_url)
+
 app = FastAPI()
+
+
+# using static files
+app.mount(
+    "/static",
+    StaticFiles(directory=PROJECT_ROOT / "frontend"),
+    name="static"
+)
 # Automatically reads OPENAI_API_KEY from your environment variables
-client = OpenAI(api_key=api_key)
+client = OpenAI(api_key=api_key, base_url=base_url)
 
 
 app.add_middleware(
@@ -23,54 +41,105 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
+
+@app.get("/")
+def home():
+    return FileResponse(PROJECT_ROOT / "frontend" / "index.html")
+
+
+def ask_llm(prompt: str) -> str:
+    """
+    Sends prompt to LLM and returns only the text response.
+    """
+
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL"),
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a concise, helpful HR assistant for an "
+                    "Employee Management System. "
+                    "Answer questions strictly from the employee database. "
+                    "If information is unavailable, say so."
+                )
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        temperature=0.2,
+        max_tokens=500
+    )
+
+    print("Response Type:", type(response))
+    print("Response:", response)
+
+    # If response object
+    if hasattr(response, "choices"):
+        return response.choices[0].message.content
+
+    # If already string
+    return str(response)
+
 # adding chatbot feature
 @app.post("/chat")
 def chat_with_openai(req: ChatRequest):
-    # 1. Fetch live employee records from SQLite
-    cursor.execute("SELECT id, name, age, salary, designation FROM employees")
-    rows = cursor.fetchall()
-
-    employees_data = [
-        {
-            "id": r[0],
-            "name": r[1],
-            "age": r[2],
-            "salary": r[3],
-            "designation": r[4]
-        }
-        for r in rows
-    ]
 
     try:
-        # 2. Send database context + user question to OpenAI
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a concise, helpful HR assistant for an Employee Management System. "
-                        "Answer questions strictly based on the provided employee database JSON. "
-                        "Keep answers short and clear. If the answer isn't in the data, say so."
-                    )
-                },
-                {
-                    "role": "user",
-                    "content": f"Employee Database:\n{json.dumps(employees_data)}\n\nQuestion: {req.message}"
-                }
-            ]
+        cursor.execute(
+            """
+            SELECT
+                id,
+                name,
+                age,
+                salary,
+                designation
+            FROM employees
+            """
         )
 
-        return {"reply": response.choices[0].message.content}
+        rows = cursor.fetchall()
+
+        employees_data = [
+            {
+                "id": row[0],
+                "name": row[1],
+                "age": row[2],
+                "salary": float(row[3]),
+                "designation": row[4]
+            }
+            for row in rows
+        ]
+
+        prompt = f"""
+Employee Database:
+{json.dumps(employees_data, indent=2)}
+
+Question:
+{req.message}
+"""
+
+        reply = ask_llm(prompt)
+
+        return {
+            "reply": reply
+        }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"OpenAI Error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"OpenAI Error: {str(e)}"
+        )
 
-@app.get("/")
+@app.get("/api")
 def home():
     return {
         "message": "Employee Management API"
     }
+
+
 
 
 # Add Employee
@@ -116,6 +185,9 @@ def add_employee(emp: EmployeeCreate):
 # Get All Employees
 @app.get("/employee")
 def get_all_employees():
+
+    if not conn.is_connected():
+        conn.reconnect(attempts=3, delay=2)
 
     cursor.execute("SELECT * FROM employees")
 

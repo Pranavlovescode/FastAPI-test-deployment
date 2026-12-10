@@ -1,6 +1,81 @@
 const API_URL = "http://127.0.0.1:8000";
 let isEditing = false;
 
+
+async function sendChat() {
+
+    const input = document.getElementById("chatInput");
+    const message = input.value.trim();
+
+    if (!message)
+        return;
+
+    const chatMessages =
+        document.getElementById("chatMessages");
+
+    chatMessages.innerHTML += `
+        <div class="user-message">
+            ${message}
+        </div>
+    `;
+
+    input.value = "";
+
+    chatMessages.innerHTML += `
+        <div class="bot-message" id="thinking">
+            Thinking...
+        </div>
+    `;
+
+    chatMessages.scrollTop =
+        chatMessages.scrollHeight;
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/chat`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+                body: JSON.stringify({
+                    message: message
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        document
+            .getElementById("thinking")
+            .remove();
+
+        chatMessages.innerHTML += `
+            <div class="bot-message">
+                ${data.reply}
+            </div>
+        `;
+
+        chatMessages.scrollTop =
+            chatMessages.scrollHeight;
+
+    } catch (error) {
+
+        document
+            .getElementById("thinking")
+            .remove();
+
+        chatMessages.innerHTML += `
+            <div class="bot-message">
+                Unable to contact assistant.
+            </div>
+        `;
+    }
+}
+
+
 function showToast(message, isError = false) {
     const toast = document.getElementById("toast");
     toast.innerText = message;
@@ -178,6 +253,72 @@ async function deleteEmployee(id) {
         showToast("Server Error", true);
     }
 }
+
+const chatToggle = document.getElementById("chat-toggle");
+const chatContainer = document.getElementById("chat-container");
+const closeChat = document.getElementById("close-chat");
+const askBtn = document.getElementById("ask-btn");
+const questionInput = document.getElementById("question");
+const chatBox = document.getElementById("chat-box");
+
+chatToggle.addEventListener("click", () => {
+    chatContainer.classList.toggle("hidden");
+});
+
+closeChat.addEventListener("click", () => {
+    chatContainer.classList.add("hidden");
+});
+
+function addMessage(message, type) {
+    const div = document.createElement("div");
+    div.className = `message ${type}`;
+    div.textContent = message;
+    chatBox.appendChild(div);
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+async function askQuestion() {
+    const message = questionInput.value.trim();
+
+    if (!message) return;
+
+    addMessage(message, "user");
+    questionInput.value = "";
+
+    try {
+        const response = await fetch(
+            "http://127.0.0.1:8000/chat",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":"application/json"
+                },
+                body: JSON.stringify({
+                    message
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        addMessage(data.reply, "bot");
+    }
+    catch(error){
+        addMessage(
+            "Unable to connect to server.",
+            "bot"
+        );
+    }
+}
+
+askBtn.addEventListener("click", askQuestion);
+
+questionInput.addEventListener("keypress", e => {
+    if(e.key === "Enter"){
+        askQuestion();
+    }
+});
 
 window.onload = () => {
     loadEmployees();

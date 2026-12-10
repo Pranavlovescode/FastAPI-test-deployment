@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Employee Management</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 
 <body>
@@ -59,30 +59,39 @@
                         <th>Action</th>
                     </tr>
                 </thead>
-
                 <tbody id="empTable"></tbody>
-
             </table>
+        </div>
+        <!-- Chat Toggle Button -->
+    <button id="chat-toggle">
+        💬
+    </button>
 
+    <!-- Chatbot Popup -->
+    <div id="chat-container" class="hidden">
+        <div class="chat-header">
+            <span>🤖 HR Assistant</span>
+            <button id="close-chat">✖</button>
         </div>
 
-        <div class="card">
-    <h3>HR Assistant</h3>
-    <div id="chatBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; min-height: 60px; margin-bottom: 12px; font-size: 0.9rem; color: #334155;">
-        Ask me about employee count, salaries, or search for someone...
-    </div>
-    <div style="display: flex; gap: 10px;">
-        <input type="text" id="chatInput" placeholder="e.g. Who has the highest salary?" onkeypress="if(event.key==='Enter') sendChat()">
-        <button onclick="sendChat()">Ask</button>
-    </div>
-</div>
+        <div id="chat-box"></div>
 
+        <div class="chat-input">
+            <input
+                type="text"
+                id="question"
+                placeholder="Ask something..."
+            />
+            <button id="ask-btn">➤</button>
+        </div>
+    </div>
 
+               
     </div>
 
     <div id="toast"></div>
 
-    <script src="script.js"></script>
+    <script src="/static/script.js"></script>
 
 </body>
 

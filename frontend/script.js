@@ -178,8 +178,8 @@ function startEdit(id, name, age, salary, designation) {
 function resetForm() {
     isEditing = false;
 
-    const idInput = document.getElementById("id");
-    idInput.disabled = false;
+    // const idInput = document.getElementById("id");
+    // idInput.disabled = false;
 
     document.querySelectorAll("input").forEach(i => i.value = "");
 
@@ -190,45 +190,57 @@ function resetForm() {
 
 async function saveEmployee() {
     const employee = {
-        id: Number(document.getElementById("id").value),
         name: document.getElementById("name").value,
-        age: Number(document.getElementById("age").value),
-        salary: Number(document.getElementById("salary").value),
+        age: parseInt(document.getElementById("age").value),
+        salary: parseFloat(document.getElementById("salary").value),
         designation: document.getElementById("designation").value
     };
-
-    if (!employee.id || !employee.name || !employee.age || !employee.salary || !employee.designation) {
-        showToast("Please fill all fields", true);
-        return;
-    }
-
-    const url = isEditing
-        ? `${API_URL}/employee/${employee.id}`
-        : `${API_URL}/add-employee`;
-
-    const method = isEditing ? "PUT" : "POST";
+    console.log(employee)
+    const editingEmployeeId = null
 
     try {
-        const response = await fetch(url, {
-            method: method,
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(employee)
-        });
 
-        if (response.ok) {
-            showToast(isEditing ? "Employee Updated Successfully" : "Employee Added Successfully");
-            resetForm();
-            loadEmployees();
+        let response;
+
+        if (editingEmployeeId === null) {
+
+            response = await fetch("/add-employee", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(employee)
+            });
+
         } else {
-            showToast(isEditing ? "Unable to update employee" : "Unable to add employee", true);
+
+            response = await fetch(
+                `/employee/${editingEmployeeId}`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(employee)
+                }
+            );
         }
 
-    } catch {
-        showToast("Server Error", true);
+        const data = await response.json();
+
+        console.log(data);
+
+        resetForm();
+
+        loadEmployees();
+
+    } catch (err) {
+
+        console.error(err);
+        alert("Error saving employee");
     }
 }
+
 
 async function deleteEmployee(id) {
     if (!confirm("Are you sure?"))

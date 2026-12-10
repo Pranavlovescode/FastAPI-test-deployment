@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
+from .rag import generate_vectors, ask_rag
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +46,14 @@ app.add_middleware(
 @app.get("/")
 def home():
     return FileResponse(PROJECT_ROOT / "frontend" / "index.html")
+
+@app.post("/generate-vectors")
+def create_vectors():
+    count = generate_vectors()
+    return {
+        "message":"Vector DB Created",
+        "records":count
+    }
 
 
 def ask_llm(prompt: str) -> str:
@@ -88,49 +97,52 @@ def ask_llm(prompt: str) -> str:
 def chat_with_openai(req: ChatRequest):
 
     try:
-        cursor.execute(
-            """
-            SELECT
-                id,
-                name,
-                age,
-                salary,
-                designation
-            FROM employees
-            """
-        )
+#         cursor.execute(
+#             """
+#             SELECT
+#                 id,
+#                 name,
+#                 age,
+#                 salary,
+#                 designation
+#             FROM employees
+#             """
+#         )
 
-        rows = cursor.fetchall()
+#         rows = cursor.fetchall()
 
-        employees_data = [
-            {
-                "id": row[0],
-                "name": row[1],
-                "age": row[2],
-                "salary": float(row[3]),
-                "designation": row[4]
-            }
-            for row in rows
-        ]
+#         employees_data = [
+#             {
+#                 "id": row[0],
+#                 "name": row[1],
+#                 "age": row[2],
+#                 "salary": float(row[3]),
+#                 "designation": row[4]
+#             }
+#             for row in rows
+#         ]
 
-        prompt = f"""
-Employee Database:
-{json.dumps(employees_data, indent=2)}
+#         prompt = f"""
+# Employee Database:
+# {json.dumps(employees_data, indent=2)}
 
-Question:
-{req.message}
-"""
+# Question:
+# {req.message}
+# """
 
-        reply = ask_llm(prompt)
+        reply = ask_rag(req.message)
 
         return {
             "reply": reply
         }
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
-            detail=f"OpenAI Error: {str(e)}"
+            detail=str(e)
         )
 
 @app.get("/api")
@@ -176,7 +188,7 @@ def add_employee(emp: EmployeeCreate):
     )
 
     conn.commit()
-
+    generate_vectors()
     return {
         "message": "Employee added successfully"
     }
@@ -258,7 +270,7 @@ def delete_employee(emp_id: int):
     )
 
     conn.commit()
-
+    generate_vectors()
     return {
         "message": "Employee deleted"
     }
@@ -301,7 +313,7 @@ def update_employee(
     )
 
     conn.commit()
-
+    generate_vectors()
     return {
         "message": "Employee updated"
     }
